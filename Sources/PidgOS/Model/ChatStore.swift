@@ -27,6 +27,11 @@ final class ChatStore: ObservableObject {
     /// Set by a view with access to `openWindow`.
     var openConversationsWindow: (() -> Void)?
 
+    /// Conversation ids in the order the user dragged their tabs into.
+    private var tabOrder: [String] {
+        didSet { Self.save(tabOrder, key: "tabOrder") }
+    }
+
     private var client: XMPPClient?
     private var wantOnline = false
     private var reconnectDelay: TimeInterval = 5
@@ -35,6 +40,7 @@ final class ChatStore: ObservableObject {
     private init() {
         account = Self.load(AccountConfig.self, key: "account") ?? AccountConfig()
         bookmarks = Self.load([RoomBookmark].self, key: "bookmarks") ?? []
+        tabOrder = Self.load([String].self, key: "tabOrder") ?? []
     }
 
     // MARK: Persistence
@@ -439,7 +445,7 @@ final class ChatStore: ObservableObject {
     private func conversation(id: String, isGroup: Bool, title: String) -> Conversation {
         if let c = conversations.first(where: { $0.id == id }) { return c }
         let c = Conversation(id: id, isGroup: isGroup, title: title)
-        conversations.append(c)
+        conversations.insert(c, at: TabReorder.insertionIndex(for: id, open: conversations.map(\.id), saved: tabOrder))
         if selectedConversationID == nil { selectedConversationID = id }
         return c
     }
@@ -515,6 +521,16 @@ final class ChatStore: ObservableObject {
             selectedConversationID = conversations.isEmpty ? nil : conversations[min(idx, conversations.count - 1)].id
         }
         updateBadge()
+    }
+
+    /// Moves a tab to `index` and remembers the arrangement for the next launch.
+    func moveConversation(_ id: String, to index: Int) {
+        guard let from = conversations.firstIndex(where: { $0.id == id }),
+              conversations.indices.contains(index), from != index else { return }
+        var list = conversations
+        list.insert(list.remove(at: from), at: index)
+        conversations = list
+        tabOrder = TabReorder.merge(saved: tabOrder, open: list.map(\.id))
     }
 
     func selectAdjacent(_ delta: Int) {

@@ -33,24 +33,96 @@ struct ConversationsWindow: View {
 
 struct TabStrip: View {
     @EnvironmentObject var store: ChatStore
+    @State private var widths: [String: CGFloat] = [:]
+    @State private var drag: TabDrag?
+    /// Resets by itself if the system cancels the gesture.
+    @GestureState private var dragging = false
+
+    private static let spacing: CGFloat = 3
+    private static let space = "tabStrip"
+
+    private struct TabDrag {
+        let id: String
+        var translation: CGFloat
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 3) {
+                HStack(spacing: Self.spacing) {
                     ForEach(store.conversations) { c in
-                        TabButton(conv: c, selected: c.id == store.selectedConversationID)
+                        let lifted = drag?.id == c.id
+                        TabButton(conv: c, selected: c.id == store.selectedConversationID, lifted: lifted)
+                            .background(GeometryReader { g in
+                                Color.clear.preference(key: TabWidths.self, value: [c.id: g.size.width])
+                            })
+                            .offset(x: lifted ? drag?.translation ?? 0 : shift(for: c.id))
+                            .animation(lifted ? nil : .easeOut(duration: 0.15), value: dropIndex)
+                            .zIndex(lifted ? 1 : 0)
+                            .gesture(reorderGesture(c.id))
                             .id(c.id)
                     }
                 }
+                .coordinateSpace(name: Self.space)
+                .onPreferenceChange(TabWidths.self) { widths = $0 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 5)
             }
             .onChange(of: store.selectedConversationID) { _, id in
                 if let id { withAnimation { proxy.scrollTo(id) } }
             }
+            .onChange(of: dropIndex) { _, index in
+                // Bring hidden tabs into view while dragging past the edge.
+                if let index, store.conversations.indices.contains(index) {
+                    withAnimation { proxy.scrollTo(store.conversations[index].id) }
+                }
+            }
+            .onChange(of: dragging) { _, active in
+                if !active { drag = nil }
+            }
         }
         .background(.bar)
+    }
+
+    private var draggedIndex: Int? {
+        drag.flatMap { d in store.conversations.firstIndex { $0.id == d.id } }
+    }
+
+    private var dropIndex: Int? {
+        guard let drag, let from = draggedIndex else { return nil }
+        return TabReorder.target(widths: store.conversations.map { widths[$0.id] ?? 0 }, spacing: Self.spacing,
+                                 dragged: from, translation: drag.translation)
+    }
+
+    /// How far a tab slides aside to open a gap for the dragged one.
+    private func shift(for id: String) -> CGFloat {
+        guard let drag, let from = draggedIndex, let to = dropIndex,
+              let i = store.conversations.firstIndex(where: { $0.id == id }) else { return 0 }
+        let gap = (widths[drag.id] ?? 0) + Self.spacing
+        if from < i && i <= to { return -gap }
+        if to <= i && i < from { return gap }
+        return 0
+    }
+
+    private func reorderGesture(_ id: String) -> some Gesture {
+        DragGesture(minimumDistance: 5, coordinateSpace: .named(Self.space))
+            .updating($dragging) { _, active, _ in active = true }
+            .onChanged { drag = TabDrag(id: id, translation: $0.translation.width) }
+            .onEnded { value in
+                drag = TabDrag(id: id, translation: value.translation.width)
+                let index = dropIndex
+                withAnimation(.easeOut(duration: 0.15)) {
+                    if let index { store.moveConversation(id, to: index) }
+                    drag = nil
+                }
+            }
+    }
+}
+
+private struct TabWidths: PreferenceKey {
+    static let defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue()) { $1 }
     }
 }
 
@@ -58,6 +130,7 @@ struct TabButton: View {
     @EnvironmentObject var store: ChatStore
     @ObservedObject var conv: Conversation
     let selected: Bool
+    var lifted = false
     @State private var hovering = false
 
     var body: some View {
@@ -85,6 +158,11 @@ struct TabButton: View {
         .padding(.vertical, 4)
         .background(selected ? Color.accentColor.opacity(0.2) : hovering ? Color.secondary.opacity(0.1) : .clear,
                     in: RoundedRectangle(cornerRadius: 6))
+        .background {
+            if lifted {
+                RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .windowBackgroundColor)).shadow(radius: 3, y: 1)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture { store.selectedConversationID = conv.id }
         .onHover { hovering = $0 }

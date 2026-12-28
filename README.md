@@ -14,6 +14,7 @@ Requires macOS 14+ and Xcode / Swift 5.10+. It has no third-party dependencies.
 **Chat**
 - Buddy list with roster groups and presence, a status selector and status message, and authorization requests
 - Tabbed conversation window for 1:1 chats and multi-user chat rooms (MUC), with an occupant list, topics and private messages
+- Drag tabs to reorder them; the order is kept between launches
 - Room List (⇧⌘L): finds the server's chat services, then lists, searches and joins their rooms
 - Tab completes room members' names, most recent speaker first
 - Nickname colors chosen per room so the people present are easy to tell apart, in light and dark mode
