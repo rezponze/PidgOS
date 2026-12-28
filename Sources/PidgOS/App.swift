@@ -70,12 +70,12 @@ struct PidgOSApp: App {
         .commands { AppCommands(store: store) }
 
         Window("Conversations", id: "conversations") {
-            ConversationsWindow().environmentObject(store)
+            ConversationsWindow().environmentObject(store).tileableWindow()
         }
         .defaultSize(width: 860, height: 600)
 
         Window("Room List", id: "roomlist") {
-            RoomListView().environmentObject(store)
+            RoomListView().environmentObject(store).tileableWindow()
         }
         .defaultSize(width: 640, height: 560)
 
