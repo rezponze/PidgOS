@@ -37,6 +37,11 @@ Requires macOS 14+ and Xcode / Swift 5.10+. It has no third-party dependencies.
 - Account: address, server and smiley theme
 - Sounds: method, volume, and a sound per event
 
+## Emote pack
+
+`emotes/gsf-emote-pack.zip` is an optional smiley theme. See [emotes/README.md](emotes/README.md) for how to install it and its
+separate terms.
+
 ## Diagnostics
 
     .build/release/PidgOS --probe example.com      # TLS + SASL mechanisms, no login
@@ -55,6 +60,7 @@ Requires macOS 14+ and Xcode / Swift 5.10+. It has no third-party dependencies.
 
 PidgOS is licensed under the [GNU General Public License v3.0](LICENSE).
 
-The app icon is based on the `:smug:` smiley from a third-party smiley pack and is not covered by this license.
+**The emote pack and the app icon are not covered by this license.** `emotes/gsf-emote-pack.zip` contains third-party images that
+belong to their respective owners, and the app icon is based on its `:smug:` smiley. See the [disclaimer](emotes/README.md).
 
 PidgOS is an independent project, not affiliated with or endorsed by Pidgin.
